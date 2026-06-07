@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(open *)",
+      "Bash(awk '/<script type=\"module\">/{f=1;next} /<\\\\/script>/{f=0} f' index.html)",
+      "Bash(node --check /tmp/cat.mjs)",
+      "Bash(grep -oE '\\\\$\\\\\\(\"[a-zA-Z]+\"\\\\\\)' index.html)",
+      "Bash(node --check content.js)",
+      "Bash(python3 -c \"import json; json.load\\(open\\('manifest.json'\\)\\); print\\('manifest.json valid ✅'\\)\")",
+      "Bash(grep -oE '\\\\$\\\\\\(\"[a-zA-Z]+\"\\\\\\)' content.js)",
+      "Bash(python3 -c \"import json; json.load\\(open\\('manifest.json'\\)\\); print\\('manifest valid ✅'\\)\")",
+      "Bash(node --check background.js)",
+      "Bash(git -C /Users/justinshen/Summarize status)",
+      "Bash(git -C /Users/justinshen/Summarize remote -v)",
+      "Bash(gh auth *)",
+      "Bash(gh repo *)",
+      "Bash(git init *)",
+      "Bash(printf '.DS_Store\\\\n')",
+      "Bash(git add *)"
+    ]
+  }
+}

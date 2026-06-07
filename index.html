@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mochi — your desktop cat</title>
+  <style>
+    * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 70% -10%, #fff3e0 0%, transparent 60%),
+        linear-gradient(180deg, #fdf6ff 0%, #eef3ff 55%, #e6ecff 100%);
+      color: #2b2640;
+    }
+    /* faint floor line */
+    body::after {
+      content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 64px;
+      background: linear-gradient(180deg, rgba(120,110,170,0) 0%, rgba(120,110,170,.10) 100%);
+      pointer-events: none;
+    }
+
+    #hint {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(255,255,255,.85); backdrop-filter: blur(6px);
+      border: 1px solid #e3def7; border-radius: 999px;
+      padding: 8px 14px 8px 16px; font-size: 13px; color: #5a5470;
+      box-shadow: 0 6px 20px rgba(90,70,200,.12); z-index: 50;
+      display: flex; align-items: center; gap: 8px;
+    }
+    #hint button { border: none; background: #efeafd; color: #6a5acd; border-radius: 50%;
+      width: 20px; height: 20px; cursor: pointer; font-size: 14px; line-height: 1; }
+
+    /* ---- The cat ---- */
+    .cat {
+      position: fixed; left: 100px; top: 100px; width: 96px; height: 84px;
+      z-index: 30; cursor: grab; touch-action: none; will-change: transform;
+    }
+    .cat.lifted { cursor: grabbing; }
+    .cat .body {
+      position: absolute; inset: 0; transform-origin: 50% 100%;
+      transition: transform .12s ease;
+    }
+    .cat.walk-left .body { transform: scaleX(-1); }
+    .cat.squish .body { transform: scaleY(.86) scaleX(1.08); }
+
+    .cat .ear {
+      position: absolute; top: -6px; width: 0; height: 0;
+      border-left: 16px solid transparent; border-right: 16px solid transparent;
+      border-bottom: 26px solid #ffb86b;
+    }
+    .cat .ear.left  { left: 8px;  transform: rotate(-18deg); }
+    .cat .ear.right { right: 8px; transform: rotate(18deg); }
+
+    .cat .face {
+      position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+      width: 84px; height: 66px; border-radius: 46% 46% 50% 50%;
+      background: linear-gradient(180deg,#ffc98a,#ffb86b);
+      box-shadow: inset 0 -6px 0 rgba(0,0,0,.05), 0 6px 14px rgba(160,110,40,.25);
+    }
+    .cat .eye {
+      position: absolute; top: 22px; width: 16px; height: 18px;
+      background: #fff; border-radius: 50%; overflow: hidden;
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.06);
+    }
+    .cat .eye.left  { left: 16px; }
+    .cat .eye.right { right: 16px; }
+    .cat .pupil {
+      position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+      background: #36304a; border-radius: 50%; transform: translate(-50%,-50%);
+      transition: transform .08s linear;
+    }
+    .cat.blink .eye { height: 3px; margin-top: 8px; }
+
+    .cat .nose {
+      position: absolute; left: 50%; top: 40px; transform: translateX(-50%);
+      width: 8px; height: 6px; background: #ff7a9c; border-radius: 50%;
+    }
+    .cat .mouth {
+      position: absolute; left: 50%; top: 47px; transform: translateX(-50%);
+      width: 14px; height: 7px; border: 2px solid #b5703a; border-top: none;
+      border-radius: 0 0 14px 14px;
+    }
+    .cat.happy .mouth { height: 9px; width: 18px; }
+    .cat.sad   .mouth { transform: translateX(-50%) rotate(180deg); top: 52px; height: 6px; }
+
+    .cat .whiskers { position: absolute; top: 38px; width: 26px; height: 18px; }
+    .cat .whiskers i { position: absolute; height: 1.5px; width: 26px; background: rgba(0,0,0,.18); }
+    .cat .whiskers i:nth-child(1){ top: 0; } .cat .whiskers i:nth-child(2){ top: 7px; }
+    .cat .whiskers i:nth-child(3){ top: 14px; }
+    .cat .whiskers.left  { left: -22px; transform: rotate(8deg); }
+    .cat .whiskers.right { right: -22px; transform: scaleX(-1) rotate(8deg); }
+
+    .cat .blush { position: absolute; top: 38px; width: 12px; height: 8px;
+      background: #ff9bb3; border-radius: 50%; opacity: .55; filter: blur(.5px); }
+    .cat .blush.left { left: 8px; } .cat .blush.right { right: 8px; }
+
+    .cat .ear, .cat .tail, .cat .paw { background-color: #ffb86b; }
+    .cat .tail {
+      position: absolute; right: -10px; bottom: 6px; width: 30px; height: 12px;
+      border-radius: 12px; transform-origin: 0% 50%;
+      animation: wag 1.4s ease-in-out infinite;
+    }
+    @keyframes wag { 0%,100%{ transform: rotate(-12deg);} 50%{ transform: rotate(18deg);} }
+    .cat .paw {
+      position: absolute; bottom: -4px; width: 22px; height: 14px;
+      border-radius: 10px; box-shadow: 0 3px 6px rgba(160,110,40,.25);
+    }
+    .cat .paw.left { left: 18px; } .cat .paw.right { right: 18px; }
+    .cat.walking .paw.left  { animation: step 0.5s ease-in-out infinite; }
+    .cat.walking .paw.right { animation: step 0.5s ease-in-out infinite .25s; }
+    @keyframes step { 0%,100%{ transform: translateY(0);} 50%{ transform: translateY(-5px);} }
+
+    .speech {
+      position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%) scale(.6);
+      background: #fff; color: #4a4466; border: 1px solid #e7e2f7;
+      padding: 7px 12px; border-radius: 14px; font-size: 13px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(90,70,200,.16); opacity: 0; pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .speech.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .speech::after { content: ""; position: absolute; bottom: -6px; left: 50%;
+      transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; }
+
+    /* ---- Food tray ---- */
+    #tray {
+      position: fixed; right: 18px; bottom: 18px; z-index: 40;
+      background: rgba(255,255,255,.8); backdrop-filter: blur(6px);
+      border: 1px solid #e7e2f7; border-radius: 16px; padding: 10px 12px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 10px 28px rgba(90,70,200,.14);
+    }
+    #tray .food { font-size: 30px; cursor: grab; line-height: 1;
+      transition: transform .12s ease; touch-action: none; }
+    #tray .food:hover { transform: scale(1.2) rotate(-6deg); }
+    #tray .food.dragging { cursor: grabbing; }
+    .tray-label { font-size: 11px; color: #8a83a6; margin-left: 4px; }
+    .food.flying { position: fixed; z-index: 45; pointer-events: none; }
+
+    /* ---- Meters ---- */
+    #meters {
+      position: fixed; left: 18px; bottom: 18px; z-index: 40;
+      background: rgba(255,255,255,.8); backdrop-filter: blur(6px);
+      border: 1px solid #e7e2f7; border-radius: 16px; padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(90,70,200,.14); width: 168px;
+    }
+    .meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6a6386; }
+    .meter + .meter { margin-top: 8px; }
+    .meter span { width: 46px; }
+    .meter .bar { flex: 1; height: 8px; background: #ece9f7; border-radius: 6px; overflow: hidden; }
+    .meter .bar i { display: block; height: 100%; width: 80%; border-radius: 6px;
+      transition: width .4s ease, background .4s ease; }
+    #hungerBar { background: linear-gradient(90deg,#ff9a76,#ff6f91); }
+    #happyBar  { background: linear-gradient(90deg,#7be0c0,#5ac8fa); }
+
+    /* ---- Function menu ---- */
+    #menu {
+      position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 6px;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(8px);
+      border: 1px solid #e7e2f7; border-radius: 14px; padding: 8px;
+      box-shadow: 0 14px 36px rgba(90,70,200,.22);
+      transform-origin: bottom center; animation: pop .16s ease;
+    }
+    @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    #menu button {
+      border: none; background: #f3f0fe; color: #4a3fb5; font-weight: 600;
+      border-radius: 10px; padding: 9px 14px; font-size: 14px; cursor: pointer;
+      text-align: left; white-space: nowrap;
+    }
+    #menu button:hover { background: #e6e0fd; }
+
+    /* ---- Summarize panel ---- */
+    #panel {
+      position: fixed; z-index: 70; left: 50%; top: 50%; transform: translate(-50%,-50%);
+      width: min(560px, 92vw); max-height: 86vh; overflow: hidden;
+      background: #fff; border-radius: 18px; border: 1px solid #e7e2f7;
+      box-shadow: 0 24px 70px rgba(60,40,140,.28); display: flex; flex-direction: column;
+      animation: pop .18s ease;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; font-weight: 700; color: #3a3360;
+      background: linear-gradient(180deg,#fbf8ff,#f1ecff); border-bottom: 1px solid #ece7fb;
+    }
+    .panel-head button { border: none; background: #efeafd; color: #6a5acd;
+      width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+    .panel-body { padding: 16px 18px 20px; overflow: auto; }
+    .meow-line { margin: 0 0 12px; color: #8a83a6; font-size: 14px; }
+    #panel textarea {
+      width: 100%; min-height: 150px; resize: vertical; font: inherit; font-size: 15px;
+      border: 1px solid #ddd6f3; border-radius: 12px; padding: 10px 12px; -webkit-user-select: text; user-select: text;
+    }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .controls label { font-weight: 600; color: #5a5470; }
+    .controls select { font: inherit; border: 1px solid #ddd6f3; border-radius: 10px; padding: 8px 10px; }
+    #summarize { margin-left: auto; background: #6a5acd; color: #fff; border: none;
+      border-radius: 10px; padding: 10px 18px; font-weight: 700; cursor: pointer; }
+    #summarize:hover { background: #5a4cb8; }
+    #summarize:disabled { background: #b9b1e6; cursor: not-allowed; }
+    .output { margin-top: 18px; background: #faf8ff; border: 1px solid #ece7fb;
+      border-radius: 12px; padding: 4px 16px 16px; -webkit-user-select: text; user-select: text; }
+    .output h3 { font-size: 15px; color: #4a3fb5; margin: 16px 0 6px; }
+    #summary { font-size: 15px; line-height: 1.55; }
+    .keywords { display: flex; flex-wrap: wrap; gap: 8px; }
+    .keywords span { background: #ece9fd; color: #4a37d6; border-radius: 14px;
+      padding: 4px 12px; font-size: 13px; font-weight: 600; }
+    .status { margin-top: 14px; color: #8a83a6; min-height: 18px; font-size: 13px; }
+    .status.error { color: #e25563; }
+
+    /* hearts when petted */
+    .heart { position: fixed; z-index: 65; font-size: 20px; pointer-events: none;
+      animation: floatUp 1s ease-out forwards; }
+    @keyframes floatUp { from { opacity: 1; transform: translateY(0) scale(.6); }
+      to { opacity: 0; transform: translateY(-60px) scale(1.2); } }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Hint banner -->
+  <div id="hint">
+    🐱 This is <b>Mochi</b>. Drag to lift &amp; toss · click to open menu · drag a 🍣 to feed
+    <button id="hintClose" aria-label="dismiss">×</button>
+  </div>
+
+  <!-- The cat -->
+  <div id="cat" class="cat">
+    <div class="speech" id="speech"></div>
+    <div class="body">
+      <div class="ear left"></div>
+      <div class="ear right"></div>
+      <div class="tail"></div>
+      <div class="face">
+        <div class="eye left"><span class="pupil"></span></div>
+        <div class="eye right"><span class="pupil"></span></div>
+        <div class="nose"></div>
+        <div class="mouth"></div>
+        <div class="whiskers left"><i></i><i></i><i></i></div>
+        <div class="whiskers right"><i></i><i></i><i></i></div>
+        <div class="blush left"></div>
+        <div class="blush right"></div>
+      </div>
+      <div class="paw left"></div>
+      <div class="paw right"></div>
+    </div>
+  </div>
+
+  <!-- Food tray -->
+  <div id="tray">
+    <div class="food" draggable="false" data-food="🍣">🍣</div>
+    <div class="food" draggable="false" data-food="🐟">🐟</div>
+    <div class="food" draggable="false" data-food="🥛">🥛</div>
+    <div class="tray-label">drag a snack →</div>
+  </div>
+
+  <!-- Mood meters -->
+  <div id="meters">
+    <div class="meter"><span>Hunger</span><div class="bar"><i id="hungerBar"></i></div></div>
+    <div class="meter"><span>Happy</span><div class="bar"><i id="happyBar"></i></div></div>
+  </div>
+
+  <!-- Function menu (radial-ish popover near cat) -->
+  <div id="menu" class="hidden">
+    <button data-act="summarize">📝 Summarize</button>
+    <button data-act="pet">💖 Pet me</button>
+    <button data-act="play">🧶 Play</button>
+    <button data-act="speak">💬 Say something</button>
+  </div>
+
+  <!-- Summarize panel -->
+  <div id="panel" class="hidden">
+    <div class="panel-head">
+      <span>📝 Mochi's Summarizing Service™</span>
+      <button id="panelClose" aria-label="close">×</button>
+    </div>
+    <div class="panel-body">
+      <p class="meow-line" id="catIntro">mrrp. paste your boring human words, I make them smol. 🐾</p>
+      <textarea id="input" placeholder="Paste the text you want me to nap on and summarize..."></textarea>
+      <div class="controls">
+        <label for="length">How smol?</label>
+        <select id="length">
+          <option value="short">tiny kitten</option>
+          <option value="medium" selected>normal cat</option>
+          <option value="long">chonky</option>
+        </select>
+        <button id="summarize">Summarize, hooman</button>
+      </div>
+      <div id="output" class="output hidden">
+        <h3>😼 Here's the gist</h3>
+        <p id="summary"></p>
+        <h3>🐾 Words I batted around</h3>
+        <div id="keywords" class="keywords"></div>
+      </div>
+      <p id="status" class="status"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    const $ = (id) => document.getElementById(id);
+    const cat = $("cat"), speech = $("speech");
+
+    // ---- World state ----
+    const W = () => window.innerWidth, H = () => window.innerHeight;
+    const FLOOR = () => H() - 64;            // top of the floor strip
+    const CW = 96, CH = 84;                  // cat box size
+    const GRAV = 0.7, FRICTION = 0.82, BOUNCE = 0.45;
+
+    const state = {
+      x: 120, y: 120, vx: 0, vy: 0,
+      lifted: false, walking: false, dir: 1,
+      target: null, nextThink: 0,
+      hunger: 70, happy: 70,
+    };
+
+    function place() {
+      cat.style.transform = `translate(${state.x}px, ${state.y}px)`;
+    }
+
+    // ---- Physics + AI loop ----
+    function tick(now) {
+      if (!state.lifted) {
+        state.vy += GRAV;
+        state.x += state.vx;
+        state.y += state.vy;
+
+        // floor
+        const floorY = FLOOR() - CH;
+        if (state.y >= floorY) {
+          state.y = floorY;
+          if (state.vy > 2) { state.vy = -state.vy * BOUNCE; squish(); }
+          else state.vy = 0;
+          state.vx *= FRICTION;
+          if (Math.abs(state.vx) < 0.05) state.vx = 0;
+        }
+        // walls
+        if (state.x < 0) { state.x = 0; state.vx = Math.abs(state.vx) * BOUNCE; }
+        if (state.x > W() - CW) { state.x = W() - CW; state.vx = -Math.abs(state.vx) * BOUNCE; }
+
+        // grounded wandering AI
+        const grounded = state.y >= floorY - 1 && Math.abs(state.vy) < 1;
+        if (grounded) brain(now);
+      }
+      place();
+      requestAnimationFrame(tick);
+    }
+
+    function squish() {
+      cat.classList.add("squish");
+      setTimeout(() => cat.classList.remove("squish"), 130);
+    }
+    requestAnimationFrame(tick);
+    window.addEventListener("resize", place);
+
+    // ---- Wandering brain ----
+    function brain(now) {
+      if (state.target !== null) {
+        const dx = state.target - state.x;
+        if (Math.abs(dx) < 3) { stopWalk(); }
+        else {
+          state.dir = dx > 0 ? 1 : -1;
+          state.vx = state.dir * (1.1 + state.happy / 200);
+          startWalk();
+        }
+      }
+      if (now > state.nextThink) {
+        state.nextThink = now + 2500 + Math.random() * 4000;
+        if (Math.random() < 0.7) {
+          state.target = 30 + Math.random() * (W() - CW - 60);
+        } else { state.target = null; stopWalk(); maybeIdleMeow(); }
+      }
+    }
+    function startWalk() {
+      state.walking = true;
+      cat.classList.add("walking");
+      cat.classList.toggle("walk-left", state.dir < 0);
+    }
+    function stopWalk() {
+      state.walking = false; state.target = null; state.vx = 0;
+      cat.classList.remove("walking");
+    }
+
+    // ---- Speech bubble ----
+    let speechTimer = null;
+    function say(msg, ms = 2200) {
+      speech.textContent = msg;
+      speech.classList.add("show");
+      clearTimeout(speechTimer);
+      speechTimer = setTimeout(() => speech.classList.remove("show"), ms);
+    }
+    const IDLE_MEOWS = ["meow.", "purr~", "mrrp?", "*licks paw*", "feed me 🐟", "nap time?", "zzz...", "hooman?"];
+    function maybeIdleMeow() {
+      if (Math.random() < 0.5) say(IDLE_MEOWS[(Math.random() * IDLE_MEOWS.length) | 0]);
+    }
+
+    // ---- Eyes follow cursor ----
+    const pupils = cat.querySelectorAll(".pupil");
+    window.addEventListener("mousemove", (e) => {
+      const cx = state.x + CW / 2, cy = state.y + 36;
+      const ang = Math.atan2(e.clientY - cy, e.clientX - cx);
+      const px = Math.cos(ang) * 3, py = Math.sin(ang) * 3;
+      pupils.forEach((p) => { p.style.transform = `translate(calc(-50% + ${px}px), calc(-50% + ${py}px))`; });
+    });
+
+    // ---- Blinking ----
+    setInterval(() => {
+      cat.classList.add("blink");
+      setTimeout(() => cat.classList.remove("blink"), 150);
+    }, 3500 + Math.random() * 2500);
+
+    // ---- Drag to lift / toss ----
+    let drag = null; // {dx, dy, lastX, lastY, moved, startX, startY}
+    cat.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".speech")) return;
+      cat.setPointerCapture(e.pointerId);
+      stopWalk();
+      drag = {
+        dx: e.clientX - state.x, dy: e.clientY - state.y,
+        lastX: e.clientX, lastY: e.clientY, vx: 0, vy: 0,
+        moved: false, startX: e.clientX, startY: e.clientY,
+      };
+      state.lifted = true; cat.classList.add("lifted");
+      say("wheee~", 800);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const nx = e.clientX - drag.dx, ny = e.clientY - drag.dy;
+      drag.vx = e.clientX - drag.lastX; drag.vy = e.clientY - drag.lastY;
+      drag.lastX = e.clientX; drag.lastY = e.clientY;
+      if (Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) > 6) drag.moved = true;
+      state.x = Math.max(0, Math.min(W() - CW, nx));
+      state.y = Math.max(0, Math.min(H() - CH, ny));
+      place();
+    });
+    cat.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      state.lifted = false; cat.classList.remove("lifted");
+      if (!drag.moved) { openMenu(); }
+      else { state.vx = drag.vx * 0.9; state.vy = drag.vy * 0.9; bump("happy", 4); }
+      drag = null;
+    });
+
+    // ---- Function menu ----
+    const menu = $("menu");
+    function openMenu() {
+      menu.classList.remove("hidden");
+      const mw = 170, mh = 190;
+      let mx = state.x + CW / 2 - mw / 2;
+      let my = state.y - mh - 6;
+      mx = Math.max(8, Math.min(W() - mw - 8, mx));
+      if (my < 8) my = state.y + CH + 6;
+      menu.style.left = mx + "px"; menu.style.top = my + "px";
+    }
+    function closeMenu() { menu.classList.add("hidden"); }
+    document.addEventListener("pointerdown", (e) => {
+      if (!menu.contains(e.target) && e.target !== cat && !cat.contains(e.target)) closeMenu();
+    });
+    menu.addEventListener("click", (e) => {
+      const act = e.target.dataset.act; if (!act) return;
+      closeMenu();
+      if (act === "summarize") openPanel();
+      else if (act === "pet") petCat();
+      else if (act === "play") playCat();
+      else if (act === "speak") say(IDLE_MEOWS[(Math.random() * IDLE_MEOWS.length) | 0]);
+    });
+
+    // ---- Pet & play ----
+    function petCat() {
+      bump("happy", 12); say("purrrr 💕", 1600);
+      const n = 5;
+      for (let i = 0; i < n; i++) setTimeout(() => spawnHeart(), i * 120);
+    }
+    function spawnHeart() {
+      const h = document.createElement("div");
+      h.className = "heart"; h.textContent = ["💖","💕","💗","😻"][(Math.random()*4)|0];
+      h.style.left = (state.x + 20 + Math.random() * 50) + "px";
+      h.style.top = (state.y + 10) + "px";
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 1000);
+    }
+    function playCat() {
+      bump("happy", 8); say("got the zoomies! 🧶", 1500);
+      state.vx = (Math.random() < .5 ? -1 : 1) * 14; state.vy = -12;
+    }
+
+    // ---- Mood ----
+    function bump(key, amt) { state[key] = Math.max(0, Math.min(100, state[key] + amt)); renderMood(); }
+    function renderMood() {
+      $("hungerBar").style.width = state.hunger + "%";
+      $("happyBar").style.width = state.happy + "%";
+      cat.classList.toggle("happy", state.happy >= 60 && state.hunger >= 30);
+      cat.classList.toggle("sad", state.happy < 30 || state.hunger < 20);
+    }
+    // hunger drains, happiness drifts toward neutral over time
+    setInterval(() => {
+      state.hunger = Math.max(0, state.hunger - 2);
+      state.happy = Math.max(0, state.happy - 1);
+      if (state.hunger < 25 && Math.random() < .4) say("I'm hungwy 🥺", 1800);
+      renderMood();
+    }, 6000);
+    renderMood();
+
+    // ---- Feeding (drag food to cat) ----
+    let food = null;
+    document.querySelectorAll("#tray .food").forEach((el) => {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const clone = el.cloneNode(true);
+        clone.className = "food flying";
+        clone.style.left = e.clientX - 15 + "px";
+        clone.style.top = e.clientY - 15 + "px";
+        document.body.appendChild(clone);
+        food = { el: clone, emoji: el.dataset.food, id: e.pointerId };
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (!food) return;
+        food.el.style.left = e.clientX - 15 + "px";
+        food.el.style.top = e.clientY - 15 + "px";
+      });
+      el.addEventListener("pointerup", (e) => {
+        if (!food) return;
+        const cx = state.x + CW / 2, cy = state.y + CH / 2;
+        const hit = Math.hypot(e.clientX - cx, e.clientY - cy) < 80;
+        if (hit) eat(food.emoji);
+        food.el.remove(); food = null;
+      });
+    });
+    function eat(emoji) {
+      bump("hunger", 28); bump("happy", 6);
+      stopWalk(); squish();
+      say(emoji === "🥛" ? "*lap lap lap*" : "om nom nom " + emoji, 1600);
+    }
+
+    // ---- Summarize panel (lazy-loads the AI model) ----
+    const panel = $("panel");
+    function openPanel() { panel.classList.remove("hidden"); say("to the summarizing cave! 📝", 1400); }
+    $("panelClose").addEventListener("click", () => panel.classList.add("hidden"));
+
+    const inputEl = $("input"), lengthEl = $("length"), sumBtn = $("summarize");
+    const outputEl = $("output"), summaryEl = $("summary"), keywordsEl = $("keywords"), statusEl = $("status");
+    function setStatus(msg, isError) { statusEl.textContent = msg; statusEl.classList.toggle("error", !!isError); }
+
+    const LENGTHS = {
+      short:  { min_length: 20, max_length: 60 },
+      medium: { min_length: 45, max_length: 130 },
+      long:   { min_length: 90, max_length: 230 },
+    };
+    const STOPWORDS = new Set(("a an and are as at be by for from has have he in is it its of on " +
+      "that the to was were will with i you we they this these those but or not no so if then " +
+      "there their them his her she him do does did can could would should our your my me also " +
+      "which who whom what when where why how all any each more most other some such than too very " +
+      "into out up down over under again further once here about against between through during before after").split(" "));
+    function extractKeywords(text, max) {
+      const freq = {};
+      for (const word of text.toLowerCase().match(/[a-z][a-z'-]+/g) || []) {
+        if (STOPWORDS.has(word) || word.length < 3) continue;
+        freq[word] = (freq[word] || 0) + 1;
+      }
+      return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, max).map(([w]) => w);
+    }
+    function renderKeywords(words) {
+      keywordsEl.innerHTML = "";
+      for (const w of words) { const s = document.createElement("span"); s.textContent = w; keywordsEl.appendChild(s); }
+    }
+
+    let summarizer = null, transformersMod = null;
+    async function getSummarizer() {
+      if (summarizer) return summarizer;
+      if (!transformersMod) {
+        setStatus("Waking up my tiny brain (one-time ~150MB download)… *yawn*");
+        transformersMod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2");
+        transformersMod.env.allowLocalModels = false;
+      }
+      summarizer = await transformersMod.pipeline("summarization", "Xenova/distilbart-cnn-6-6", {
+        progress_callback: (p) => {
+          if (p.status === "progress" && p.file) setStatus(`fetching ${p.file}: ${Math.round(p.progress || 0)}% 🧶`);
+        },
+      });
+      return summarizer;
+    }
+
+    const DONE_MEOWS = ["there. now go nap. 😼", "tl;dr, served fresh 🐟", "I read it so you didn't have to. purr.", "smol words for smol attention span 🐾"];
+    sumBtn.addEventListener("click", async () => {
+      const text = inputEl.value.trim();
+      if (!text) { setStatus("hsss! give me some text first.", true); outputEl.classList.add("hidden"); return; }
+      sumBtn.disabled = true; outputEl.classList.add("hidden");
+      try {
+        const model = await getSummarizer();
+        setStatus("reading… *knocks something off the table*");
+        const result = await model(text, { ...LENGTHS[lengthEl.value], do_sample: false });
+        summaryEl.textContent = result[0].summary_text.trim();
+        renderKeywords(extractKeywords(text, 10));
+        outputEl.classList.remove("hidden");
+        setStatus(DONE_MEOWS[(Math.random() * DONE_MEOWS.length) | 0]);
+        bump("happy", 6);
+      } catch (e) {
+        console.error(e);
+        setStatus("mrrrow, that broke: " + (e.message || "unknown"), true);
+      } finally { sumBtn.disabled = false; }
+    });
+
+    // ---- Hint dismiss ----
+    $("hintClose").addEventListener("click", () => $("hint").classList.add("hidden"));
+  </script>
+</body>
+</html>

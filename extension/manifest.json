@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Mochi — desktop cat for any tab",
+  "version": "1.0.0",
+  "description": "A gravity-having browser cat that roams every page. Pet it, feed it, toss it, or have it summarize the text you select.",
+  "icons": { "128": "icon128.png" },
+  "action": {
+    "default_icon": { "128": "icon128.png" },
+    "default_title": "Summon Mochi on this page 🐱"
+  },
+  "permissions": ["scripting", "activeTab"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
